@@ -26,7 +26,6 @@ The portfolio showcases several production applications, including:
 * **DeliverIt Driver** — Driver delivery application
 * **Dr.Service** — On-demand roadside assistance platform
 * **Dr.Service Driver** — Service provider application
-* **Cleanova** — Cleaning services marketplace
 * **GoOOolak** — Football pitch booking and player community platform
 * **Hiaibox** — Community platform for truck drivers
 

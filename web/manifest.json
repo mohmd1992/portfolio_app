@@ -1,11 +1,11 @@
 {
-    "name": "portfolio",
-    "short_name": "portfolio",
+    "name": "Mohammad Samour | Flutter Developer",
+    "short_name": "Samour",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#14172B",
+    "theme_color": "#14172B",
+    "description": "Portfolio of Mohammad Samour, Flutter Developer in Amman, Jordan.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
@@ -15,7 +15,7 @@
             "type": "image/png"
         },
         {
-            "src": "icons/Icon-512.png",
+            "src": "icons/icon-512.png",
             "sizes": "512x512",
             "type": "image/png"
         },
@@ -26,7 +26,7 @@
             "purpose": "maskable"
         },
         {
-            "src": "icons/Icon-maskable-512.png",
+            "src": "icons/icon-maskable-512.png",
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "maskable"

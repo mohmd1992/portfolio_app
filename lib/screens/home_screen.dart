@@ -14,7 +14,7 @@ class HomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Hello, i\'am',
+            Text('Hi, I\'m',
                 style:
                     textTheme.headlineMedium?.copyWith(color: AppColors.textMuted,fontSize: 14)),
             const SizedBox(height: 4),
@@ -57,7 +57,7 @@ class HomeScreen extends StatelessWidget {
                 SizedBox(width: 12),
                 Expanded(
                     child:
-                        _StatBlock(value: '+5', label: 'Years of experience')),
+                        _StatBlock(value: '5+', label: 'Years of experience')),
               ],
             ),
             const SizedBox(height: 20),
@@ -70,11 +70,11 @@ class HomeScreen extends StatelessWidget {
               children: const [
                 Expanded(
                     child: _StatBlock(
-                        value: ' DeliverIt ', label: 'Delivery Platform')),
+                        value: 'DeliverIt', label: 'Delivery Platform')),
                 SizedBox(width: 12),
                 Expanded(
                     child: _StatBlock(
-                        value: 'Dr.Service ', label: 'Delivery Platform')),
+                        value: 'Dr.Service', label: 'Roadside Assistance')),
               ],
             ),
           ],

@@ -203,6 +203,7 @@ final List<Project> projects = [
     iosUrl: 'https://apps.apple.com/us/app/hiaibox/id6505112510',
     featured: true,
   ),
+  /* CleanOva apps hidden until launch (uncomment to show again)
   Project(
     name: 'CleanOva',
     description:
@@ -271,4 +272,5 @@ final List<Project> projects = [
     status: 'In Development',
     featured: true,
   ),
+  */
 ];

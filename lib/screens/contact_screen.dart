@@ -19,12 +19,12 @@ class ContactScreen extends StatelessWidget {
       'icon': Icons.business_center,
       'url': 'https://www.linkedin.com/in/mohmd-saleem-777140162/',
     },
-    // {
-    //   'label': 'github',
-    //   'value': 'github.com/username',
-    //   'icon': Icons.code,
-    //   'url': 'https://github.com/username',
-    // },
+    {
+      'label': 'github',
+      'value': 'github.com/mohmd1992',
+      'icon': Icons.code,
+      'url': 'https://github.com/mohmd1992',
+    },
     {
       'label': 'whatsapp',
       'value': '+962 788033225',
@@ -51,7 +51,7 @@ class ContactScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 32, 20, 100),
         children: [
-          Text('Contact with me ',
+          Text('Contact me',
               style: Theme.of(context)
                   .textTheme
                   .displayLarge

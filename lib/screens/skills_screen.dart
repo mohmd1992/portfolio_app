@@ -7,24 +7,24 @@ class SkillsScreen extends StatelessWidget {
 
   static const Map<String, List<Map<String, Object>>> groups = {
     'Mobile Development': [
-      {'name': 'Flutter & Dart', 'level': 0.95},
-      {'name': 'BLoC / Riverpod / Provider', 'level': 0.9},
-      {'name': 'Clean Architecture', 'level': 0.9},
-      {'name': 'Responsive UI', 'level': 0.9},
+      {'name': 'Flutter & Dart'},
+      {'name': 'BLoC / Riverpod / Provider'},
+      {'name': 'Clean Architecture'},
+      {'name': 'Responsive UI'},
     ],
 
     'Backend & Data': [
-      {'name': 'REST APIs', 'level': 0.95},
-      {'name': 'Firebase', 'level': 0.9},
-      {'name': 'WebSocket', 'level': 0.7},
-      {'name': 'SQLite / Realm', 'level': 0.85},
+      {'name': 'REST APIs'},
+      {'name': 'Firebase'},
+      {'name': 'WebSocket'},
+      {'name': 'SQLite / Realm'},
     ],
 
     'Engineering & Tools': [
-      {'name': 'Git / GitHub', 'level': 0.9},
-      {'name': 'Dependency Injection', 'level': 0.85},
-      {'name': 'Testing & Clean Code', 'level': 0.85},
-      {'name': 'App Store & Play Store', 'level': 0.9},
+      {'name': 'Git / GitHub'},
+      {'name': 'Dependency Injection'},
+      {'name': 'Testing & Clean Code'},
+      {'name': 'App Store & Play Store'},
     ],
   };
 
@@ -45,7 +45,7 @@ class SkillsScreen extends StatelessWidget {
                 promptLabel: entry.key,
                 child: Column(
                   children: entry.value
-                      .map((s) => _SkillBar(name: s['name'] as String, level: s['level'] as double))
+                      .map((s) => _SkillBar(name: s['name'] as String))
                       .toList(),
                 ),
               ),
@@ -59,33 +59,22 @@ class SkillsScreen extends StatelessWidget {
 
 class _SkillBar extends StatelessWidget {
   final String name;
-  final double level;
-  const _SkillBar({required this.name, required this.level});
+  const _SkillBar({required this.name});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(name, style: Theme.of(context).textTheme.displayLarge?.copyWith(fontSize: 14)),
-              Text('${(level * 100).toInt()}%',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 11)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: level,
-              minHeight: 5,
-              backgroundColor: AppColors.surfaceElevated,
-              valueColor: const AlwaysStoppedAnimation(AppColors.accentSecondary),
-            ),
+          Text('▸ ', style: TextStyle(color: AppColors.accent, fontSize: 14)),
+          Expanded(
+            child: Text(name,
+                style: Theme.of(context)
+                    .textTheme
+                    .displayLarge
+                    ?.copyWith(fontSize: 14)),
           ),
         ],
       ),
