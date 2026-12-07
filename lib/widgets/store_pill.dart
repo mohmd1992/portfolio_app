@@ -5,7 +5,7 @@ import '../core/motion.dart';
 import '../theme/app_theme.dart';
 import 'tappable.dart';
 
-/// Same launch logic as ProjectCard: external app, only if launchable.
+/// Opens [url] in the external app (store, mail, browser), only if launchable.
 Future<void> openExternal(String url) async {
   final uri = Uri.parse(url);
   if (await canLaunchUrl(uri)) {

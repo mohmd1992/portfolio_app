@@ -5,11 +5,14 @@ import 'package:flutter/material.dart';
 
 import '../core/breakpoints.dart';
 import '../core/motion.dart';
+import '../core/perf_governor.dart';
 import '../data/project_visuals.dart';
 import '../models/project.dart';
 import '../theme/app_theme.dart';
 import 'asset_index.dart';
+import 'device_frame.dart';
 import 'screen_gallery.dart';
+import 'screenshot_precache.dart';
 import 'store_pill.dart';
 import 'tappable.dart';
 
@@ -170,7 +173,8 @@ class _WorkRowState extends State<_WorkRow>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _dpr = MediaQuery.devicePixelRatioOf(context);
-    _parallax = !reduceMotion(context);
+    _parallax = !reduceMotion(context) && !LiteMode.of(context);
+    _updateShift();
     if (reduceMotion(context)) {
       _stopListening();
       _reveal.value = 1;
@@ -257,6 +261,15 @@ class _WorkRowState extends State<_WorkRow>
                 frontOnRight: desktop && !widget.flipped,
               ),
           ];
+          // Decode every member's screenshots ahead, at the size drawn.
+          final dpr = MediaQuery.devicePixelRatioOf(context);
+          for (var i = 0; i < group.apps.length; i++) {
+            final h = screenDecodeHeight(
+                DeviceFrame.screenHeightFor(layouts[i].deviceWidth), dpr);
+            for (final n in screensFor(group.apps[i].name, widget.assets)) {
+              ScreenshotPrecache.instance.request(group.apps[i].name, n, h);
+            }
+          }
           final box = Size(
             layouts.map((l) => l.size.width).reduce(math.max),
             layouts.map((l) => l.size.height).reduce(math.max),
@@ -429,6 +442,11 @@ class _RowText extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(group.name, style: text.displaySmall),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${app.role}. ${app.platforms.join(', ')}',
+            style: text.labelSmall,
           ),
           const SizedBox(height: 20),
           if (group.isFamily) ...[

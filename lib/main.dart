@@ -7,10 +7,13 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'core/breakpoints.dart';
 import 'core/motion.dart';
+import 'core/perf_governor.dart';
 import 'theme/app_theme.dart';
+import 'widgets/about_section.dart';
 import 'widgets/contact_section.dart';
 import 'widgets/craft_section.dart';
 import 'widgets/hero_section.dart';
+import 'widgets/screenshot_precache.dart';
 import 'widgets/tappable.dart';
 import 'widgets/work_section.dart';
 
@@ -33,7 +36,7 @@ class PortfolioApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Portfolio',
+      title: 'Mohammad Samour | Flutter Developer',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.theme,
       // Re-derive the type scale from the viewport width.
@@ -49,13 +52,14 @@ class PortfolioApp extends StatelessWidget {
 enum Section {
   hero('Home'),
   work('Work'),
+  about('About'),
   craft('Craft'),
   contact('Contact');
 
   const Section(this.label);
   final String label;
 
-  static const nav = [work, craft, contact];
+  static const nav = [work, about, craft, contact];
 }
 
 class HomePage extends StatefulWidget {
@@ -70,6 +74,7 @@ class _HomePageState extends State<HomePage> {
   final _keys = {for (final s in Section.values) s: GlobalKey()};
   // Only the top bar listens, so a section change never rebuilds the page.
   final _active = ValueNotifier(Section.hero);
+  final _governor = PerfGovernor.instance;
 
   // Section tops as scroll offsets, measured after layout and whenever the
   // content or viewport size changes, so scrolling only compares numbers.
@@ -83,7 +88,13 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _scroll.addListener(_syncActive);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onMetrics());
+    _scroll.addListener(_governor.noteScroll);
+    _governor.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onMetrics();
+      // Behind the splash: decode screenshots before they scroll in.
+      if (mounted) ScreenshotPrecache.instance.start(context);
+    });
   }
 
   @override
@@ -173,41 +184,45 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
-        children: [
-          _TopBar(
-            active: _active,
-            onSelect: _goTo,
-            onMenu: _openMenu,
-          ),
-          Expanded(
-            child: NotificationListener<ScrollMetricsNotification>(
-              onNotification: (_) {
-                _onMetrics();
-                return false;
-              },
-              child: SingleChildScrollView(
-                controller: _scroll,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    HeroSection(
-                      key: _keys[Section.hero],
-                      onSeeWork: () => _goTo(Section.work),
-                    ),
-                    WorkSection(
-                      key: _keys[Section.work],
-                      controller: _scroll,
-                    ),
-                    CraftSection(key: _keys[Section.craft]),
-                    ContactSection(key: _keys[Section.contact]),
-                  ],
+    return LiteScope(
+      governor: _governor,
+      child: Scaffold(
+        body: Column(
+          children: [
+            _TopBar(
+              active: _active,
+              onSelect: _goTo,
+              onMenu: _openMenu,
+            ),
+            Expanded(
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (_) {
+                  _onMetrics();
+                  return false;
+                },
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      HeroSection(
+                        key: _keys[Section.hero],
+                        onSeeWork: () => _goTo(Section.work),
+                      ),
+                      WorkSection(
+                        key: _keys[Section.work],
+                        controller: _scroll,
+                      ),
+                      AboutSection(key: _keys[Section.about]),
+                      CraftSection(key: _keys[Section.craft]),
+                      ContactSection(key: _keys[Section.contact]),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -460,21 +475,29 @@ class _BarButton extends StatelessWidget {
       label: semanticLabel ?? label,
       selected: selected,
       onTap: onTap,
-      builder: (context, state) => FocusRing(
-        visible: state.focused,
-        radius: 8,
-        child: Padding(
-          padding: _padding,
-          child: AnimatedDefaultTextStyle(
-            duration: Motion.of(context, Motion.micro),
-            curve: Motion.easeOut,
-            style: base.copyWith(
-              color: color ??
-                  (selected || state.hovered
-                      ? AppColors.basalt
-                      : AppColors.mute),
+      // At least 44px tall to tap; the ring and text stay their size.
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Align(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: FocusRing(
+            visible: state.focused,
+            radius: 8,
+            child: Padding(
+              padding: _padding,
+              child: AnimatedDefaultTextStyle(
+                duration: Motion.of(context, Motion.micro),
+                curve: Motion.easeOut,
+                style: base.copyWith(
+                  color: color ??
+                      (selected || state.hovered
+                          ? AppColors.basalt
+                          : AppColors.mute),
+                ),
+                child: Text(label),
+              ),
             ),
-            child: Text(label),
           ),
         ),
       ),

@@ -5,11 +5,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../core/motion.dart';
+import '../core/perf_governor.dart';
 import '../data/project_visuals.dart';
 import '../models/project.dart';
 import '../theme/app_theme.dart';
 import 'asset_index.dart';
 import 'device_frame.dart';
+import 'screenshot_precache.dart';
 import 'tappable.dart';
 
 /// One phone that cycles through the apps, tilts toward the pointer,
@@ -53,6 +55,14 @@ class _PhoneStageState extends State<PhoneStage> {
     bundledAssets().then((a) {
       if (mounted) setState(() => _assets = a);
     });
+    _precache();
+  }
+
+  /// The hero draws screenshots at full size; decode them ahead.
+  void _precache() {
+    for (final app in widget.apps) {
+      ScreenshotPrecache.instance.request(app.name, 1, null);
+    }
   }
 
   @override
@@ -84,6 +94,7 @@ class _PhoneStageState extends State<PhoneStage> {
   void didUpdateWidget(PhoneStage old) {
     super.didUpdateWidget(old);
     if (_index >= widget.apps.length) _index = 0;
+    _precache();
     if (old.playing != widget.playing) _restartTimer();
   }
 
@@ -114,7 +125,11 @@ class _PhoneStageState extends State<PhoneStage> {
   }
 
   void _onHover(PointerHoverEvent e) {
-    if (e.kind != PointerDeviceKind.mouse || reduceMotion(context)) return;
+    if (e.kind != PointerDeviceKind.mouse ||
+        reduceMotion(context) ||
+        LiteMode.of(context)) {
+      return;
+    }
     final w = widget.width;
     final h = DeviceFrame.heightFor(w);
     setState(() {
@@ -172,7 +187,7 @@ class _PhoneStageState extends State<PhoneStage> {
       onHover: _onHover,
       onExit: _onExit,
       child: TweenAnimationBuilder<Offset>(
-        tween: Tween<Offset>(end: _tilt),
+        tween: Tween<Offset>(end: LiteMode.of(context) ? Offset.zero : _tilt),
         duration: _hovering ? Motion.micro : Motion.ui,
         curve: Motion.easeOut,
         builder: (context, t, child) => Transform(

@@ -12,8 +12,8 @@ import 'device_frame.dart';
 import 'phone_stage.dart';
 import 'pill_button.dart';
 
-const _headline =
-    'I ship Flutter apps to Google Play, the App Store and AppGallery.';
+const _headline = '5+ years building Flutter apps, live on Google Play, '
+    'the App Store and AppGallery.';
 const _name = 'Mohammad Samour';
 const _role = 'Senior Flutter Developer in Amman';
 const _sub = 'Apps in production across delivery, roadside assistance, '
@@ -152,7 +152,6 @@ class _HeroSectionState extends State<HeroSection>
                 _intro.drive(_window(_phoneStart, _total, Motion.easeOut)),
             stats: [
               (value: _live.length, suffix: '', label: 'apps live'),
-              (value: 5, suffix: '+', label: 'years of experience'),
               (value: 3, suffix: '', label: 'app stores'),
             ],
           ),
@@ -407,8 +406,9 @@ class _RevealHeadlineState extends State<_RevealHeadline> {
 
   @override
   Widget build(BuildContext context) {
-    // clamp(34px, 4.4vw, 60px), line-height 1.05, at most ~16em wide.
-    final size = (MediaQuery.sizeOf(context).width * 0.044).clamp(34.0, 60.0);
+    // clamp(31px, 4.4vw, 60px), line-height 1.05, at most ~16em wide.
+    // 31, not 34, keeps the headline to 4 lines at 375px.
+    final size = (MediaQuery.sizeOf(context).width * 0.044).clamp(31.0, 60.0);
     final style = AppType.display(size).copyWith(height: 1.05);
     final scaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(builder: (context, c) {

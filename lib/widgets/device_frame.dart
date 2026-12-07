@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/perf_governor.dart';
 import '../data/project_visuals.dart';
 import '../theme/app_theme.dart';
 
@@ -9,6 +10,17 @@ import '../theme/app_theme.dart';
 /// to hide a status bar captured in the image. The files stay untouched.
 /// 0 shows the whole image.
 const double kStatusBarCrop = 0;
+
+/// Pixel height to decode a screenshot at, for a screen [screenHeight]
+/// logical pixels tall at [dpr].
+int screenDecodeHeight(double screenHeight, double dpr) =>
+    math.max(1, (screenHeight / (1 - kStatusBarCrop) * dpr).ceil());
+
+/// The image a screenshot is drawn from. [AppScreen] and the precache both
+/// build it here, so they share one image cache entry.
+ImageProvider screenshotImage(String name, int screen, {int? cacheHeight}) =>
+    ResizeImage.resizeIfNeeded(
+        null, cacheHeight, AssetImage(screenshotPath(name, screen)));
 
 /// Phone body: basalt bezel, radius 44, island pill, two soft shadow layers.
 class DeviceFrame extends StatelessWidget {
@@ -31,6 +43,9 @@ class DeviceFrame extends StatelessWidget {
 
   static double heightFor(double width) => width / aspect;
 
+  /// Height of the screen inside the bezel.
+  static double screenHeightFor(double width) => heightFor(width) - 2 * bezel;
+
   @override
   Widget build(BuildContext context) {
     final frame = SizedBox(
@@ -40,19 +55,21 @@ class DeviceFrame extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.basalt,
           borderRadius: BorderRadius.circular(radius),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.basalt.withValues(alpha: 0.16),
-              blurRadius: 40,
-              spreadRadius: -6,
-              offset: const Offset(0, 24),
-            ),
-            BoxShadow(
-              color: AppColors.basalt.withValues(alpha: 0.14),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          boxShadow: LiteMode.of(context)
+              ? const [_liteShadow]
+              : [
+                  BoxShadow(
+                    color: AppColors.basalt.withValues(alpha: 0.16),
+                    blurRadius: 40,
+                    spreadRadius: -6,
+                    offset: const Offset(0, 24),
+                  ),
+                  BoxShadow(
+                    color: AppColors.basalt.withValues(alpha: 0.14),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
         ),
         child: Padding(
           padding: const EdgeInsets.all(bezel),
@@ -92,6 +109,13 @@ class DeviceFrame extends StatelessWidget {
   }
 }
 
+/// Lite quality: one small shadow instead of two soft layers.
+const _liteShadow = BoxShadow(
+  color: Color(0x2910221F), // basalt at 16%
+  blurRadius: 12,
+  offset: Offset(0, 8),
+);
+
 /// One of the app's screenshots, or a generated stand-in when there is none.
 class AppScreen extends StatelessWidget {
   const AppScreen({
@@ -121,13 +145,12 @@ class AppScreen extends StatelessWidget {
 
     Widget image(int? cacheHeight) {
       const crop = kStatusBarCrop > 0;
-      final img = Image.asset(
-        screenshotPath(name, screen),
+      final img = Image(
+        image: screenshotImage(name, screen, cacheHeight: cacheHeight),
         fit: crop ? null : BoxFit.cover,
         alignment: Alignment.topCenter,
         gaplessPlayback: true,
         excludeFromSemantics: true,
-        cacheHeight: cacheHeight,
         errorBuilder: (_, __, ___) => fallback,
       );
       if (!crop) return img;
@@ -154,9 +177,10 @@ class AppScreen extends StatelessWidget {
           : LayoutBuilder(builder: (context, c) {
               // Phone screenshots are taller than wide, so cover fills the
               // screen's height: decode to that, before the crop.
-              final h = c.maxHeight / (1 - kStatusBarCrop);
               final dpr = MediaQuery.devicePixelRatioOf(context);
-              return image(h.isFinite ? math.max(1, (h * dpr).ceil()) : null);
+              return image(c.maxHeight.isFinite
+                  ? screenDecodeHeight(c.maxHeight, dpr)
+                  : null);
             }),
     );
   }

@@ -1,11 +1,11 @@
 {
     "name": "Mohammad Samour | Flutter Developer",
-    "short_name": "Samour",
+    "short_name": "M. Samour",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#14172B",
-    "theme_color": "#14172B",
-    "description": "Portfolio of Mohammad Samour, Flutter Developer in Amman, Jordan.",
+    "background_color": "#E7EBE8",
+    "theme_color": "#E7EBE8",
+    "description": "Mohammad Samour, Flutter developer in Amman, Jordan. Production apps on Google Play, the App Store and Huawei AppGallery.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

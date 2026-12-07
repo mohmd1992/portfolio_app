@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/motion.dart';
+import '../core/perf_governor.dart';
 import '../theme/app_theme.dart';
 import 'device_frame.dart';
 import 'tappable.dart';
@@ -368,6 +369,7 @@ class _ScreenGalleryState extends State<ScreenGallery> {
     }
     final pages = _pages!;
     const sideScale = 0.86;
+    final lite = LiteMode.of(context);
 
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(),
@@ -380,7 +382,7 @@ class _ScreenGalleryState extends State<ScreenGallery> {
             // Clipped at the right edge only, so the peek stays exactly
             // 32px while shadows still fall outside the row.
             child: ClipRect(
-              clipper: const _StripClip(),
+              clipper: lite ? const _StripClip.lite() : const _StripClip(),
               child: PageView.builder(
                 controller: pages,
                 clipBehavior: Clip.none,
@@ -390,30 +392,34 @@ class _ScreenGalleryState extends State<ScreenGallery> {
                 onPageChanged: (p) => setState(() => _setFront(p)),
                 itemBuilder: (context, i) => Align(
                   alignment: Alignment.bottomLeft,
-                  child: AnimatedBuilder(
-                    animation: pages,
-                    // Smaller with distance from the front, anchored
-                    // bottom-left so the peek keeps its 32px.
-                    builder: (context, child) {
-                      final page =
-                          pages.hasClients && pages.position.haveDimensions
-                              ? pages.page ?? _front.toDouble()
-                              : _front.toDouble();
-                      final d = (page - i).abs().clamp(0.0, 1.0);
-                      // Screens already passed fade out as they leave, so
-                      // nothing shows to the left of the front device.
-                      final gone = (page - i).clamp(0.0, 1.0);
-                      return Opacity(
-                        opacity: 1 - gone,
-                        child: Transform.scale(
-                          scale: 1 - (1 - sideScale) * d,
-                          alignment: Alignment.bottomLeft,
-                          child: child,
+                  // Lite: side devices stay full size and opaque; the
+                  // clip hides the ones already passed.
+                  child: lite
+                      ? _device(i, front: i == _front, lift: false)
+                      : AnimatedBuilder(
+                          animation: pages,
+                          // Smaller with distance from the front, anchored
+                          // bottom-left so the peek keeps its 32px.
+                          builder: (context, child) {
+                            final page = pages.hasClients &&
+                                    pages.position.haveDimensions
+                                ? pages.page ?? _front.toDouble()
+                                : _front.toDouble();
+                            final d = (page - i).abs().clamp(0.0, 1.0);
+                            // Screens already passed fade out as they leave, so
+                            // nothing shows to the left of the front device.
+                            final gone = (page - i).clamp(0.0, 1.0);
+                            return Opacity(
+                              opacity: 1 - gone,
+                              child: Transform.scale(
+                                scale: 1 - (1 - sideScale) * d,
+                                alignment: Alignment.bottomLeft,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: _device(i, front: i == _front, lift: false),
                         ),
-                      );
-                    },
-                    child: _device(i, front: i == _front, lift: false),
-                  ),
                 ),
               ),
             ),
@@ -611,16 +617,22 @@ class _Dot extends StatelessWidget {
 /// Room for shadows above, below and left (the previous device has faded
 /// out); a hard edge only on the right.
 class _StripClip extends CustomClipper<Rect> {
-  const _StripClip();
+  const _StripClip() : _left = -_shadow;
+
+  /// Also clips the left edge, just outside the gap, so screens already
+  /// passed are hidden without fading them out.
+  const _StripClip.lite() : _left = -GalleryLayout.stripGap;
 
   static const double _shadow = 64;
 
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(-_shadow, -_shadow, size.width, size.height + _shadow);
+  final double _left;
 
   @override
-  bool shouldReclip(_StripClip old) => false;
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(_left, -_shadow, size.width, size.height + _shadow);
+
+  @override
+  bool shouldReclip(_StripClip old) => old._left != _left;
 }
 
 /// Bottom-to-top wipe of a device screen.

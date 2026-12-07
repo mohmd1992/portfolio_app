@@ -9,9 +9,9 @@ import '../theme/app_theme.dart';
 import 'store_pill.dart' show openExternal;
 import 'tappable.dart';
 
-/// Same addresses and URLs as the old ContactScreen.
+/// The one place to change the contact email.
 const contactEmail = 'mohmd_saleem1992@yahoo.com';
-const _emailUrl = 'mailto:mohmd_saleem1992@yahoo.com';
+const _emailUrl = 'mailto:$contactEmail';
 
 const List<({String label, String value, String url})> contactLinks = [
   (

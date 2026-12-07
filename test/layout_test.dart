@@ -1,9 +1,16 @@
+import 'package:dev_portfolio/core/perf_governor.dart';
 import 'package:dev_portfolio/main.dart';
 import 'package:dev_portfolio/models/project.dart';
 import 'package:dev_portfolio/theme/app_theme.dart';
+import 'package:dev_portfolio/widgets/about_section.dart';
 import 'package:dev_portfolio/widgets/asset_index.dart';
+import 'package:dev_portfolio/widgets/craft_section.dart';
+import 'package:dev_portfolio/widgets/device_frame.dart';
+import 'package:dev_portfolio/widgets/hero_section.dart';
 import 'package:dev_portfolio/widgets/screen_gallery.dart';
+import 'package:dev_portfolio/widgets/screenshot_precache.dart';
 import 'package:dev_portfolio/widgets/tappable.dart';
+import 'package:dev_portfolio/widgets/work_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -47,7 +54,7 @@ void main() {
   Future<void> unmount(WidgetTester tester) =>
       tester.pumpWidget(const SizedBox());
 
-  for (final width in [360.0, 768.0, 1440.0, 1920.0]) {
+  for (final width in [360.0, 390.0, 768.0, 1440.0, 1920.0]) {
     for (final scale in [1.0, 1.3]) {
       testWidgets('no overflow at ${width.toInt()}px, text x$scale',
           (tester) async {
@@ -63,6 +70,17 @@ void main() {
         await unmount(tester);
       });
     }
+  }
+
+  for (final width in [360.0, 390.0]) {
+    testWidgets('tap targets are at least 44px at ${width.toInt()}px',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpSite(tester, width);
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      semantics.dispose();
+      await unmount(tester);
+    });
   }
 
   testWidgets('Tab order follows the page, top to bottom', (tester) async {
@@ -97,9 +115,10 @@ void main() {
               'Order so far: $labels');
       lastY = y;
     }
-    expect(labels.take(6), [
+    expect(labels.take(7), [
       'Mohammad Samour, back to top',
       'Work',
+      'About',
       'Craft',
       'Contact',
       'See the apps',
@@ -115,7 +134,7 @@ void main() {
     final controller = tester
         .widget<SingleChildScrollView>(find.byType(SingleChildScrollView))
         .controller!;
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 5; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab); // ... to "Contact"
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -177,12 +196,12 @@ void main() {
 
   testWidgets('hero headline: at most 3 lines at 1440, 4 at 375',
       (tester) async {
-    const headline =
-        'I ship Flutter apps to Google Play, the App Store and AppGallery.';
+    const headline = '5+ years building Flutter apps, live on Google Play, '
+        'the App Store and AppGallery.';
     int headlineLines() => tester
         .widgetList<Text>(find.byType(Text))
         .where((t) =>
-            (t.style?.fontSize ?? 0) >= 34 &&
+            (t.style?.fontSize ?? 0) >= 31 &&
             t.data != null &&
             headline.contains(t.data!))
         .length;
@@ -356,6 +375,153 @@ void main() {
         await unmount(tester);
       });
     }
+  });
+
+  group('About', () {
+    testWidgets('sits between Work and Craft, and its nav link goes there',
+        (tester) async {
+      await pumpSite(tester, 1440);
+      expect(find.text('About'), findsWidgets);
+      expect(find.text(aboutText()), findsOneWidget);
+      double top(Type t) => tester.getTopLeft(find.byType(t)).dy;
+      expect(top(AboutSection), greaterThan(top(WorkSection)));
+      expect(top(CraftSection), greaterThan(top(AboutSection)));
+
+      final controller = tester
+          .widget<SingleChildScrollView>(find.byType(SingleChildScrollView))
+          .controller!;
+      final aboutTop = top(AboutSection) - top(HeroSection);
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab); // ... to "About"
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(controller.offset, moreOrLessEquals(aboutTop, epsilon: 1));
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    test('employer name follows kShowEmployer', () {
+      expect(aboutText(showEmployer: true),
+          contains('Nafith Logistics International'));
+      expect(aboutText(showEmployer: false), isNot(contains('Nafith')));
+      expect(aboutText(showEmployer: false), contains('Since 2022'));
+    });
+  });
+
+  group('lite mode', () {
+    test('turns on only once 60 scrolling frames have a slow p75', () {
+      final early = PerfGovernor();
+      for (var i = 0; i < 59; i++) {
+        early.addSample(30);
+      }
+      expect(early.lite.value, isFalse, reason: 'window not full yet');
+
+      final g = PerfGovernor();
+      for (var i = 0; i < 120; i++) {
+        g.addSample(8);
+      }
+      expect(g.lite.value, isFalse);
+      // 46 fast + 14 slow: the 75th percentile is still a fast frame.
+      for (var i = 0; i < 14; i++) {
+        g.addSample(20);
+      }
+      expect(g.p75, 8);
+      expect(g.lite.value, isFalse);
+      // Two more slow frames tip the 75th percentile over budget.
+      g.addSample(20);
+      g.addSample(20);
+      expect(g.lite.value, isTrue);
+    });
+
+    test('never flips back once on', () {
+      final g = PerfGovernor();
+      for (var i = 0; i < 60; i++) {
+        g.addSample(25);
+      }
+      expect(g.lite.value, isTrue);
+      var changes = 0;
+      g.lite.addListener(() => changes++);
+      for (var i = 0; i < 600; i++) {
+        g.addSample(4);
+      }
+      expect(g.lite.value, isTrue);
+      expect(changes, 0);
+    });
+
+    Future<bool> liteAt(
+        WidgetTester tester, double width, PerfGovernor governor) async {
+      late bool lite;
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(size: Size(width, 800)),
+        child: LiteScope(
+          governor: governor,
+          child: Builder(builder: (context) {
+            lite = LiteMode.of(context);
+            return const SizedBox();
+          }),
+        ),
+      ));
+      return lite;
+    }
+
+    testWidgets('on for phone widths, else only when the governor says',
+        (tester) async {
+      final g = PerfGovernor();
+      expect(await liteAt(tester, 360, g), isTrue);
+      expect(await liteAt(tester, 1440, g), isFalse);
+      g.lite.value = true;
+      expect(await liteAt(tester, 1440, g), isTrue);
+    });
+
+    testWidgets('lite devices draw one shadow, normal ones two',
+        (tester) async {
+      Future<int> shadows(bool lite) async {
+        await tester.pumpWidget(LiteMode(
+          lite: lite,
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: DeviceFrame(width: 200, child: SizedBox()),
+            ),
+          ),
+        ));
+        final box = tester.widget<DecoratedBox>(find
+            .descendant(
+                of: find.byType(DeviceFrame),
+                matching: find.byType(DecoratedBox))
+            .first);
+        return (box.decoration as BoxDecoration).boxShadow!.length;
+      }
+
+      expect(await shadows(false), 2);
+      expect(await shadows(true), 1);
+    });
+  });
+
+  testWidgets('precache covers every screenshot drawn, at the same size',
+      (tester) async {
+    await pumpSite(tester, 1440);
+    final requested = ScreenshotPrecache.instance.requested;
+    var drawn = 0;
+    for (final image in tester.widgetList<Image>(find.byType(Image))) {
+      final p = image.image;
+      final (String, int?) key = switch (p) {
+        ResizeImage(imageProvider: AssetImage a, :final height) => (
+            a.assetName,
+            height
+          ),
+        AssetImage a => (a.assetName, null),
+        _ => ('', null),
+      };
+      if (!key.$1.startsWith('assets/projects/')) continue;
+      drawn++;
+      expect(requested, contains(key), reason: '$key is drawn');
+    }
+    expect(drawn, greaterThan(10));
+    await unmount(tester);
   });
 
   test('bundledAssets completes and lists the screenshots', () async {
