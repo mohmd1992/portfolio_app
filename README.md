@@ -9,12 +9,12 @@ I'm a Flutter Developer focused on building modern, scalable, and high-performan
 ## Tech Stack
 
 * **Flutter & Dart**
-* **BLoC / Riverpod / Provider**
+* **BLoC**
 * **Clean Architecture**
 * **REST APIs**
 * **Firebase**
 * **WebSocket**
-* **SQLite / Realm**
+* **SQLite / Realm / Hive**
 * **Git & GitHub**
 
 ## Featured Projects

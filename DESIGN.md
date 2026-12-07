@@ -1,0 +1,9 @@
+Subject: Mohammad Samour, Flutter developer in Amman. Audience: hiring managers and clients. Job: prove he ships production apps, then drive to contact.
+Direction: "product shelf". Light, calm page where real apps in device frames are the visuals. No terminal or IDE chrome anywhere.
+Colors (AppColors): limestone #E7EBE8 background; paper #F5F7F5 surface; basalt #10221F ink, inverted sections, device frames; rose #C2415D accent (text >=18px, graphics, fills); roseDeep #A3304A small accent text; wadi #0E6B63 secondary (links, status); mute #53625E secondary text; line #C9D2CE hairlines.
+Type: Display = Bricolage Grotesque w700-800, tracking -2%, line-height 1.0-1.05. Body = Newsreader 17-18px, line-height 1.55, max 62 chars per line. UI labels = Bricolage 14-15 w600. Scale clamps with width: 14/17/22/32/56/96. Forbidden: ALL-CAPS labels, monospace, eyebrow labels, numbered markers, arrows appended to button text.
+Layout: single scrolling page; content max width 1180; side padding 24 mobile, 48 desktop; breakpoints 640 and 1024; text left-aligned. Sections: hero, work, craft, contact (contact is inverted on basalt).
+Shape: device frames radius 44; buttons pill; everything else 0-12 by hierarchy (never one radius for all). Shadows only under device frames (two soft layers). No gradient washes. No grids of identical cards.
+Motion: curves Cubic(0.2,0.8,0.2,1) or easeOutCubic; micro 160ms, UI 280ms, reveals 700-900ms. One orchestrated moment: the hero on load. Everything else responds only to user action or scroll position. No fade-up on every section. Respect MediaQuery.disableAnimationsOf(context): skip all non-essential motion.
+Quality floor: responsive 360 to 1920, visible keyboard focus (2px rose ring), contrast AA, RepaintBoundary around animated parts, const where possible.
+Copy: plain, specific, sentence case, active voice.

@@ -20,3 +20,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/projects/
+    - assets/projects/gooolak/
+    - assets/projects/deliverit/
+    - assets/projects/deliverit-partner/
+    - assets/projects/deliverit-driver/
+    - assets/projects/dr-service/
+    - assets/projects/dr-service-driver/
+    - assets/projects/hiaibox/
+    - assets/fonts/
