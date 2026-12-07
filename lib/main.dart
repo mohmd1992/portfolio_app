@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -67,7 +68,12 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _scroll = ScrollController();
   final _keys = {for (final s in Section.values) s: GlobalKey()};
-  Section _active = Section.hero;
+  // Only the top bar listens, so a section change never rebuilds the page.
+  final _active = ValueNotifier(Section.hero);
+
+  // Section tops as scroll offsets, measured after layout and whenever the
+  // content or viewport size changes, so scrolling only compares numbers.
+  final _tops = <Section, double>{};
 
   // While a link-driven scroll runs, the target stays active.
   int _navToken = 0;
@@ -77,18 +83,32 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _scroll.addListener(_syncActive);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onMetrics());
   }
 
   @override
   void dispose() {
     _scroll.dispose();
+    _active.dispose();
     super.dispose();
   }
 
   void _syncActive() {
     if (_navigating || !_scroll.hasClients) return;
     final next = _sectionAtScroll();
-    if (next != _active) setState(() => _active = next);
+    _active.value = next;
+  }
+
+  void _onMetrics() {
+    if (!mounted) return;
+    _tops.clear();
+    for (final s in Section.values) {
+      final box = _keys[s]!.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) continue;
+      _tops[s] =
+          RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
+    }
+    _syncActive();
   }
 
   Section _sectionAtScroll() {
@@ -99,11 +119,8 @@ class _HomePageState extends State<HomePage> {
     final probe = pos.pixels + pos.viewportDimension * 0.35;
     var result = Section.hero;
     for (final s in Section.values) {
-      final box = _keys[s]!.currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.hasSize) continue;
-      final top =
-          RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
-      if (top <= probe) result = s;
+      final top = _tops[s];
+      if (top != null && top <= probe) result = s;
     }
     return result;
   }
@@ -112,10 +129,8 @@ class _HomePageState extends State<HomePage> {
     final target = _keys[s]!.currentContext;
     if (target == null) return;
     final token = ++_navToken;
-    setState(() {
-      _active = s;
-      _navigating = true;
-    });
+    _active.value = s;
+    _navigating = true;
     await Scrollable.ensureVisible(
       target,
       duration: Motion.of(context, Motion.scroll),
@@ -135,7 +150,7 @@ class _HomePageState extends State<HomePage> {
       barrierColor: Colors.transparent,
       transitionDuration: instant ? Duration.zero : Motion.ui,
       pageBuilder: (ctx, _, __) => _MenuSheet(
-        active: _active,
+        active: _active.value,
         onSelect: (s) {
           Navigator.of(ctx).pop();
           _goTo(s);
@@ -169,7 +184,7 @@ class _HomePageState extends State<HomePage> {
           Expanded(
             child: NotificationListener<ScrollMetricsNotification>(
               onNotification: (_) {
-                _syncActive();
+                _onMetrics();
                 return false;
               },
               child: SingleChildScrollView(
@@ -210,7 +225,7 @@ class _TopBar extends StatelessWidget {
     required this.onMenu,
   });
 
-  final Section active;
+  final ValueListenable<Section> active;
   final ValueChanged<Section> onSelect;
   final VoidCallback onMenu;
 
@@ -258,9 +273,12 @@ class _TopBar extends StatelessWidget {
                       : Transform.translate(
                           offset: const Offset(_BarButton.insetH, 0),
                           child: RepaintBoundary(
-                            child: _NavLinks(
-                              active: active,
-                              onSelect: onSelect,
+                            child: ValueListenableBuilder<Section>(
+                              valueListenable: active,
+                              builder: (context, active, _) => _NavLinks(
+                                active: active,
+                                onSelect: onSelect,
+                              ),
                             ),
                           ),
                         ),

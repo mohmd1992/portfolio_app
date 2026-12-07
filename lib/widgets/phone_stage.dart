@@ -177,10 +177,14 @@ class _PhoneStageState extends State<PhoneStage> {
         curve: Motion.easeOut,
         builder: (context, t, child) => Transform(
           alignment: Alignment.center,
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, 0.001)
-            ..rotateX(t.dy * _maxTilt)
-            ..rotateY(-t.dx * _maxTilt),
+          // At rest the matrix is plain identity, so the phone is painted
+          // without a perspective layer (costly while scrolling).
+          transform: t == Offset.zero
+              ? Matrix4.identity()
+              : (Matrix4.identity()
+                ..setEntry(3, 2, 0.001)
+                ..rotateX(t.dy * _maxTilt)
+                ..rotateY(-t.dx * _maxTilt)),
           child: child,
         ),
         child: RepaintBoundary(

@@ -149,9 +149,18 @@ class _WorkRowState extends State<_WorkRow>
   bool _listening = false;
   int _selected = 0;
 
+  // Parallax offset of the gallery, rounded to device pixels. It only
+  // changes (and repaints) when the row is near the viewport and the
+  // rounded value moves.
+  final _shift = ValueNotifier<double>(0);
+  final _visualKey = GlobalKey();
+  bool _parallax = false;
+  double _dpr = 1;
+
   @override
   void initState() {
     super.initState();
+    widget.scroll.addListener(_updateShift);
     widget.scroll.addListener(_checkReveal);
     _listening = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkReveal());
@@ -160,6 +169,8 @@ class _WorkRowState extends State<_WorkRow>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _dpr = MediaQuery.devicePixelRatioOf(context);
+    _parallax = !reduceMotion(context);
     if (reduceMotion(context)) {
       _stopListening();
       _reveal.value = 1;
@@ -169,6 +180,8 @@ class _WorkRowState extends State<_WorkRow>
   @override
   void dispose() {
     _stopListening();
+    widget.scroll.removeListener(_updateShift);
+    _shift.dispose();
     _reveal.dispose();
     super.dispose();
   }
@@ -196,6 +209,26 @@ class _WorkRowState extends State<_WorkRow>
     }
   }
 
+  static const double _maxShift = 24;
+
+  /// -24 when the gallery's center is at the top of the viewport, 24 at
+  /// the bottom, clamped beyond that.
+  void _updateShift() {
+    if (!mounted) return;
+    if (!_parallax) {
+      _shift.value = 0;
+      return;
+    }
+    final box = _visualKey.currentContext?.findRenderObject();
+    final viewport = Scrollable.maybeOf(context)?.context.findRenderObject();
+    if (box is! RenderBox || viewport is! RenderBox) return;
+    if (!box.attached || !box.hasSize || !viewport.hasSize) return;
+    final center =
+        box.localToGlobal(box.size.center(Offset.zero), ancestor: viewport).dy;
+    final f = (center / viewport.size.height * 2 - 1).clamp(-1.0, 1.0);
+    _shift.value = (f * _maxShift * _dpr).roundToDouble() / _dpr;
+  }
+
   @override
   Widget build(BuildContext context) {
     final desktop = Breakpoints.isDesktop(context);
@@ -207,82 +240,83 @@ class _WorkRowState extends State<_WorkRow>
       onSelect: (i) => setState(() => _selected = i),
     );
 
-    final visual = LayoutBuilder(builder: (context, c) {
-      // One layout per family member; the parallax box fits the largest,
-      // so switching members never moves the row.
-      final layouts = [
-        for (final app in group.apps)
-          GalleryLayout.of(
-            maxWidth: c.maxWidth,
-            count: screensFor(app.name, widget.assets).length,
-            desktop: desktop,
-            // Side devices fan away from the text.
-            frontOnRight: desktop && !widget.flipped,
-          ),
-      ];
-      final box = Size(
-        layouts.map((l) => l.size.width).reduce(math.max),
-        layouts.map((l) => l.size.height).reduce(math.max),
-      );
-      final app = group.apps[_selected];
-      final current = ValueKey<String>(app.name);
+    final visual = LayoutBuilder(
+        key: _visualKey,
+        builder: (context, c) {
+          // Layout moved the gallery (resize, family switch): re-aim parallax.
+          WidgetsBinding.instance.addPostFrameCallback((_) => _updateShift());
+          // One layout per family member; the parallax box fits the largest,
+          // so switching members never moves the row.
+          final layouts = [
+            for (final app in group.apps)
+              GalleryLayout.of(
+                maxWidth: c.maxWidth,
+                count: screensFor(app.name, widget.assets).length,
+                desktop: desktop,
+                // Side devices fan away from the text.
+                frontOnRight: desktop && !widget.flipped,
+              ),
+          ];
+          final box = Size(
+            layouts.map((l) => l.size.width).reduce(math.max),
+            layouts.map((l) => l.size.height).reduce(math.max),
+          );
+          final app = group.apps[_selected];
+          final current = ValueKey<String>(app.name);
 
-      return Center(
-        child: SizedBox.fromSize(
-          size: box,
-          child: Flow(
-            clipBehavior: Clip.none,
-            delegate: _ParallaxDelegate(
-              scroll: widget.scroll,
-              scrollable: Scrollable.maybeOf(context),
-              anchor: context,
-              childSize: box,
-              enabled: !reduceMotion(context),
-            ),
-            children: [
-              // Own layer: parallax only moves it, never repaints it.
-              RepaintBoundary(
-                child: AnimatedSwitcher(
-                  duration: Motion.of(context, Motion.ui),
-                  layoutBuilder: (cur, previous) => Stack(
-                    alignment: Alignment.center,
-                    clipBehavior: Clip.none,
-                    children: [...previous, if (cur != null) cur],
-                  ),
-                  // Fade-through: the outgoing set fades out in the first
-                  // half, the incoming one in during the second, so two
-                  // sets are never seen at once. Same wrappers for both, so
-                  // the outgoing one keeps its state while it fades.
-                  transitionBuilder: (child, animation) {
-                    final out = child.key != current;
-                    return IgnorePointer(
-                      ignoring: out,
-                      child: ExcludeFocus(
-                        excluding: out,
-                        child: ExcludeSemantics(
-                          excluding: out,
-                          child: FadeTransition(
-                            opacity: animation.drive(_fadeThrough),
-                            child: child,
-                          ),
+          return Center(
+            child: SizedBox.fromSize(
+              size: box,
+              // Own layer: a parallax step repaints only this transform.
+              child: RepaintBoundary(
+                child: Flow(
+                  clipBehavior: Clip.none,
+                  delegate: _ParallaxDelegate(shift: _shift, childSize: box),
+                  children: [
+                    // Own layer: parallax only moves it, never repaints it.
+                    RepaintBoundary(
+                      child: AnimatedSwitcher(
+                        duration: Motion.of(context, Motion.ui),
+                        layoutBuilder: (cur, previous) => Stack(
+                          alignment: Alignment.center,
+                          clipBehavior: Clip.none,
+                          children: [...previous, if (cur != null) cur],
+                        ),
+                        // Fade-through: the outgoing set fades out in the first
+                        // half, the incoming one in during the second, so two
+                        // sets are never seen at once. Same wrappers for both, so
+                        // the outgoing one keeps its state while it fades.
+                        transitionBuilder: (child, animation) {
+                          final out = child.key != current;
+                          return IgnorePointer(
+                            ignoring: out,
+                            child: ExcludeFocus(
+                              excluding: out,
+                              child: ExcludeSemantics(
+                                excluding: out,
+                                child: FadeTransition(
+                                  opacity: animation.drive(_fadeThrough),
+                                  child: child,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        child: ScreenGallery(
+                          key: current,
+                          name: app.name,
+                          screens: screensFor(app.name, widget.assets),
+                          layout: layouts[_selected],
+                          wipe: _wipe,
                         ),
                       ),
-                    );
-                  },
-                  child: ScreenGallery(
-                    key: current,
-                    name: app.name,
-                    screens: screensFor(app.name, widget.assets),
-                    layout: layouts[_selected],
-                    wipe: _wipe,
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      );
-    });
+            ),
+          );
+        });
 
     // Tab order follows what's seen: left column first on desktop,
     // top first on smaller screens.
@@ -523,45 +557,23 @@ class _Segment extends StatelessWidget {
 /// Shifts the whole gallery with scroll (max +-24px). Painted through a
 /// Flow so parallax never triggers a rebuild.
 class _ParallaxDelegate extends FlowDelegate {
-  _ParallaxDelegate({
-    required this.scroll,
-    required this.scrollable,
-    required this.anchor,
-    required this.childSize,
-    required this.enabled,
-  }) : super(repaint: scroll);
+  _ParallaxDelegate({required this.shift, required this.childSize})
+      : super(repaint: shift);
 
-  static const double _max = 24;
-
-  final ValueListenable<double> scroll;
-  final ScrollableState? scrollable;
-  final BuildContext anchor;
+  final ValueListenable<double> shift;
   final Size childSize;
-  final bool enabled;
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
       BoxConstraints.tight(childSize);
 
-  double _shift() {
-    if (!enabled || scrollable == null) return 0;
-    final box = anchor.findRenderObject();
-    final viewport = scrollable!.context.findRenderObject();
-    if (box is! RenderBox || viewport is! RenderBox) return 0;
-    if (!box.attached || !box.hasSize || !viewport.hasSize) return 0;
-    final center =
-        box.localToGlobal(box.size.center(Offset.zero), ancestor: viewport).dy;
-    // -1 when the row's center is at the top of the viewport, 1 at the bottom.
-    final f = (center / viewport.size.height * 2 - 1).clamp(-1.0, 1.0);
-    return f * _max;
-  }
-
   @override
   void paintChildren(FlowPaintingContext context) {
-    context.paintChild(0, transform: Matrix4.translationValues(0, _shift(), 0));
+    context.paintChild(0,
+        transform: Matrix4.translationValues(0, shift.value, 0));
   }
 
   @override
   bool shouldRepaint(_ParallaxDelegate old) =>
-      old.enabled != enabled || old.childSize != childSize;
+      old.shift != shift || old.childSize != childSize;
 }
